@@ -119,6 +119,13 @@ export default function App() {
   const [theme, setTheme] = useState<'system' | 'dark' | 'light'>('system');
   // when drill.html?id=... is opened, show a focused single-drill view
   const [singleIndex, setSingleIndex] = useState<number | null>(null);
+  // drill.html?id=... that matches no drill in the manifest
+  const [notFound, setNotFound] = useState(false);
+  // opened from the team portal: it keeps its own log, so the local set buttons are hidden
+  const [fromPortal] = useState(
+    () => new URLSearchParams(location.search).get('from') === 'portal'
+  );
+  const listHref = fromPortal ? 'index.html?from=portal' : 'index.html';
 
   useEffect(() => {
     migrateLegacyIfNeeded();
@@ -136,6 +143,17 @@ export default function App() {
           initialTheme = s.theme;
       }
     } catch (e) {}
+
+    // ?lang= wins over the stored choice and is remembered, so "back to list" keeps the language
+    const urlLang = new URLSearchParams(location.search).get('lang');
+    if (urlLang && ['en', 'fi', 'sv'].includes(urlLang)) {
+      initialLang = urlLang;
+      try {
+        const raw = localStorage.getItem(UI_KEY);
+        const cur = raw ? JSON.parse(raw) : {};
+        localStorage.setItem(UI_KEY, JSON.stringify({ ...cur, lang: urlLang }));
+      } catch (e) {}
+    }
 
     setLang(initialLang);
     setFilter(initialFilter);
@@ -375,6 +393,7 @@ export default function App() {
           } catch (e) {}
         } else {
           setSingleIndex(null);
+          setNotFound(true);
         }
       } else {
         setSingleIndex(null);
@@ -665,6 +684,7 @@ export default function App() {
               // navigate to dedicated drill page for full-screen view
               const u = new URL('drill.html', location.href);
               u.searchParams.set('id', it.id);
+              if (fromPortal) u.searchParams.set('from', 'portal');
               window.location.href = u.toString();
             } else {
               // keep modal behavior on drill.html
@@ -826,20 +846,22 @@ export default function App() {
                   : '')}
             </span>
           </div>
-          <div className={'info-row'}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div className={'sets-label'}>{t('sets_label', 'Sets:')}</div>
-              <div className={'sets-display'}>
-                {(day.setsCompleted || 0) +
-                  '/' +
-                  (day.targetSets && day.targetSets > 0 ? day.targetSets : it.sets || '-')}
+          {!fromPortal && (
+            <div className={'info-row'}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div className={'sets-label'}>{t('sets_label', 'Sets:')}</div>
+                <div className={'sets-display'}>
+                  {(day.setsCompleted || 0) +
+                    '/' +
+                    (day.targetSets && day.targetSets > 0 ? day.targetSets : it.sets || '-')}
+                </div>
+                <button className={'btn-mark'} onClick={() => mark(it.id)}>
+                  {t('mark_done', '+1 done')}
+                </button>
+                {completed && <span className={'done-badge'}>{t('done', 'Done')}</span>}
               </div>
-              <button className={'btn-mark'} onClick={() => mark(it.id)}>
-                {t('mark_done', '+1 done')}
-              </button>
-              {completed && <span className={'done-badge'}>{t('done', 'Done')}</span>}
             </div>
-          </div>
+          )}
           <div style={{ marginTop: '6px' }}>
             <button onClick={() => openVideo(it)}>
               {t('watch_full_video', 'Watch Full Video')}
@@ -861,6 +883,15 @@ export default function App() {
     );
   };
 
+  if (notFound) {
+    return (
+      <div className={'drill-not-found'}>
+        <p role={'alert'}>{t('drill_not_found', 'Drill not found.')}</p>
+        <a href={listHref}>{t('all_drills', 'All drills')}</a>
+      </div>
+    );
+  }
+
   // if singleIndex is set, render focused single drill page
   if (singleIndex !== null && data && data[singleIndex]) {
     const item = data[singleIndex];
@@ -880,7 +911,7 @@ export default function App() {
       (item.video_url ? youtubeThumbnail(item.video_url) : '');
     return (
       <div>
-        <a className={'single-back'} href={'index.html'} aria-label={'Back to list'}>
+        <a className={'single-back'} href={listHref} aria-label={'Back to list'}>
           {'←'}
         </a>
         <div className={'single-media'}>
@@ -982,25 +1013,27 @@ export default function App() {
                 {t('reps_label', 'Reps:')}{' '}
                 {item.reps_num || localizedDrillField(item, 'reps') || ''}
               </div>
-              <div>
-                {(() => {
-                  const day = getDay(item.id);
-                  const target =
-                    day.targetSets && day.targetSets > 0 ? day.targetSets : item.sets || '-';
-                  return (
-                    <>
-                      {t('sets_label', 'Sets:')} {day.setsCompleted || 0}/{target}
-                      <button
-                        className={'btn-mark'}
-                        onClick={() => mark(item.id)}
-                        style={{ marginLeft: 8 }}
-                      >
-                        {t('mark_done', '+1 done')}
-                      </button>
-                    </>
-                  );
-                })()}
-              </div>
+              {!fromPortal && (
+                <div>
+                  {(() => {
+                    const day = getDay(item.id);
+                    const target =
+                      day.targetSets && day.targetSets > 0 ? day.targetSets : item.sets || '-';
+                    return (
+                      <>
+                        {t('sets_label', 'Sets:')} {day.setsCompleted || 0}/{target}
+                        <button
+                          className={'btn-mark'}
+                          onClick={() => mark(item.id)}
+                          style={{ marginLeft: 8 }}
+                        >
+                          {t('mark_done', '+1 done')}
+                        </button>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
           </div>
 

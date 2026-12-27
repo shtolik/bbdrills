@@ -21,5 +21,7 @@
   "group.bodyweight": "Bodyweight",
   "share": "Dela",
   "copied": "Kopierat!",
-  "copy_prompt": "Kopiera den här länken"
+  "copy_prompt": "Kopiera den här länken",
+  "drill_not_found": "Övningen hittades inte.",
+  "all_drills": "Alla övningar"
 }
